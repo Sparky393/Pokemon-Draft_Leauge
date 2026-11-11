@@ -54,14 +54,16 @@ public class WeekLockService {
               .anyMatch(
                   g ->
                       !g.isPlayed()
-                          || !ScheduleService.validSeriesScore(g.getHomeScore(), g.getAwayScore())))
+                          || !ScheduleService.validSeriesScore(week, g.getHomeScore(), g.getAwayScore())))
         throw new ResponseStatusException(
             HttpStatus.CONFLICT,
             "All "
                 + expected
                 + " results for Week "
                 + week
-                + " must be valid best-of-three scores (2–0, 2–1, 0–2, 1–2).");
+                + (SeasonCalendar.isPlayoffWeek(week)
+                    ? " must be valid playoff scores (2–0, 2–1, 0–2, 1–2)."
+                    : " must be valid regular-season scores (3–0, 2–1, 1–2, 0–3)."));
     }
     WeekLock row = locks.findById(week).orElse(new WeekLock(week, locked));
     row.setLocked(locked);

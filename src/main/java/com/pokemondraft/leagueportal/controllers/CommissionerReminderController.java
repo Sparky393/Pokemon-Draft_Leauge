@@ -60,29 +60,25 @@ public class CommissionerReminderController {
   }
 
   private static boolean needsDeadline(LeagueSettings league, int week) {
-    LocalDate start = gameWeekStart(week);
-    if (start == null) return false; // Waiver and bye weeks do not need lineups.
+    if (gameWeekStart(week) == null) return false; // Waiver and bye weeks do not need lineups.
     LocalDateTime deadline = league.getLineupDeadline();
-    // A deadline from a previous week does not count for the next week.
-    return deadline == null || deadline.toLocalDate().isBefore(start);
+    if (deadline == null) return true;
+    // Lineups may be due BEFORE the first match day. Only a deadline from
+    // the previous playing week (or earlier) is stale for this week.
+    for (int previous = week - 1; previous >= 1; previous--) {
+      LocalDate start = gameWeekStart(previous);
+      if (start != null) {
+        LocalDate end = start.plusDays(previous == 3 ? 5 : 4);
+        return !deadline.toLocalDate().isAfter(end);
+      }
+    }
+    return false; // Any saved first-week deadline counts, including one before November 6.
   }
 
   public List<Reminder> remindersAt(LocalDate today) {
     LeagueSettings league = settings.findById(1L).orElseGet(LeagueSettings::new);
     int week = league.getCurrentWeek();
     List<Reminder> result = new ArrayList<>();
-
-    // No Week 0 exists; the draft finishing triggers the Week 1 deadline prompt.
-    if (week == 1
-        && (picks.count() >= 160 || league.isDraftFinalized())
-        && needsDeadline(league, 1)) {
-      result.add(
-          new Reminder(
-              "week1:deadline",
-              "Set Week 1 lineup deadline",
-              "The draft is complete. Set the Week 1 lineup deadline before coaches submit.",
-              "deadline"));
-    }
 
     if (week >= 1
         && week <= SeasonCalendar.FINAL_WEEK
@@ -98,7 +94,23 @@ public class CommissionerReminderController {
                       m ->
                           m.isPlayed()
                               && ScheduleService.validSeriesScore(
-                                  m.getHomeScore(), m.getAwayScore()));
+                                  week, m.getHomeScore(), m.getAwayScore()));
+      if (!complete && !locked && needsDeadline(league, week)) {
+        if (week == 1 && (league.isDraftFinalized() || picks.count() >= 160))
+          result.add(
+              new Reminder(
+                  "week1:deadline",
+                  "Set Week 1 lineup deadline",
+                  "The draft is complete. Set the Week 1 lineup deadline before coaches submit.",
+                  "deadline"));
+        else if (week > 1)
+          result.add(
+              new Reminder(
+                  "week:" + week + ":deadline",
+                  "Set Week " + week + " lineup deadline",
+                  "Week " + week + " is active but its lineup deadline has not been set.",
+                  "deadline"));
+      }
       if (complete && !locked)
         result.add(
             new Reminder(
@@ -129,18 +141,8 @@ public class CommissionerReminderController {
                   "deadline"));
       }
     }
-    // After advancing into a game week without entering that week's deadline,
-    // the reminder remains actionable. Off weeks never demand a deadline.
-    if (week > 1 && needsDeadline(league, week))
-      result.add(
-          new Reminder(
-              "week:" + week + ":deadline",
-              "Set Week " + week + " lineup deadline",
-              "Week " + week + " is active but its lineup deadline has not been set.",
-              "deadline"));
-
-    // Both published waiver-processing times are midnight Eastern. Remind
-    // on the preceding calendar day, and continue until the period is processed.
+    // Remind on the day before each published waiver-processing day,
+    // and continue until the period is processed.
     long processed = transactions.countByType("WAIVER_PERIOD_PROCESSED");
     LocalDate[] processingDays = {LocalDate.of(2026, 11, 28), LocalDate.of(2026, 12, 1)};
     for (int i = 0; i < processingDays.length; i++) {

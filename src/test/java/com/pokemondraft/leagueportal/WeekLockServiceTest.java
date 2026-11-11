@@ -8,6 +8,8 @@ import com.pokemondraft.leagueportal.repositories.*;
 import com.pokemondraft.leagueportal.services.WeekLockService;
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -22,8 +24,8 @@ class WeekLockServiceTest {
     for (int i = 0; i < 8; i++) {
       Matchup game = new Matchup(1, (long) i + 1, (long) i + 9);
       game.setPlayed(true);
-      game.setHomeScore(2);
-      game.setAwayScore(1);
+      game.setHomeScore(i % 2 == 0 ? 3 : 0);
+      game.setAwayScore(i % 2 == 0 ? 0 : 3);
       games.add(game);
     }
     when(matchups.findByWeekOrderByIdAsc(1)).thenReturn(games);
@@ -70,7 +72,7 @@ class WeekLockServiceTest {
   }
 
   @Test
-  void cannotLockWeekWithInvalidBestOfThreeScores() {
+  void cannotLockWeekWithInvalidRegularSeasonScores() {
     List<Matchup> games = new ArrayList<>();
     for (int i = 0; i < 8; i++) {
       Matchup game = new Matchup(1, (long) i + 1, (long) i + 9);
@@ -86,4 +88,26 @@ class WeekLockServiceTest {
             .getStatusCode());
     verify(locks, never()).save(any());
   }
+  @ParameterizedTest
+  @CsvSource({"3,0,false", "0,3,false", "2,0,true", "0,2,true", "2,1,true", "1,2,true"})
+  void playoffLocksKeepBestOfThreeRules(int home, int away, boolean valid) {
+    List<Matchup> games = new ArrayList<>();
+    for (int i = 0; i < 4; i++) {
+      Matchup game = new Matchup(14, (long) i + 1, (long) i + 9);
+      game.setPlayed(true);
+      game.setHomeScore(home);
+      game.setAwayScore(away);
+      games.add(game);
+    }
+    when(matchups.findByWeekOrderByIdAsc(14)).thenReturn(games);
+    if (valid) {
+      assertDoesNotThrow(() -> service.setLocked(14, true));
+      verify(locks).save(argThat(row -> row.getWeek() == 14 && row.isLocked()));
+    } else {
+      assertEquals(HttpStatus.CONFLICT,
+          assertThrows(ResponseStatusException.class, () -> service.setLocked(14, true)).getStatusCode());
+      verify(locks, never()).save(any());
+    }
+  }
+
 }
