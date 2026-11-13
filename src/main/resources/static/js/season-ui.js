@@ -1,5 +1,5 @@
 /* Published Season 2 schedule and playoff presentation. Loaded after older UI layers. */
-let seasonSelectedWeek = "all";
+let seasonSelectedWeek = null;
 let seasonSelectedTeam = "all";
 
 function seasonMatchCard(m, locked = false) {
@@ -35,10 +35,10 @@ function seasonMatchCard(m, locked = false) {
     ? '<p class="season-locked-note">🔒 Final results — locked by commissioner</p>'
     : state.user.role === "MANAGER"
       ? `<div class="toolbar season-score-controls">
-         <input class="score-home inline-input" data-id="${m.id}" type="number" min="0" max="${maxScore}" step="1" value="${m.homeScore ?? ""}" placeholder="Home score">
-         <input class="score-away inline-input" data-id="${m.id}" type="number" min="0" max="${maxScore}" step="1" value="${m.awayScore ?? ""}" placeholder="Away score">
-         <button class="primary save-result" data-id="${m.id}" data-week="${m.week}">Save Result</button>
-         ${m.played ? `<button class="secondary clear-result" data-id="${m.id}">Clear</button>` : ""}
+         <label class="season-score-field"><span>${esc(m.homeTeam)}</span><input class="score-home inline-input" data-id="${m.id}" type="number" min="0" max="${maxScore}" step="1" value="${m.homeScore ?? ""}" placeholder="${esc(m.homeTeam)}" aria-label="${esc(m.homeTeam)} score" title="${esc(m.homeTeam)} score"></label>
+         <label class="season-score-field"><span>${esc(m.awayTeam)}</span><input class="score-away inline-input" data-id="${m.id}" type="number" min="0" max="${maxScore}" step="1" value="${m.awayScore ?? ""}" placeholder="${esc(m.awayTeam)}" aria-label="${esc(m.awayTeam)} score" title="${esc(m.awayTeam)} score"></label>
+         <div class="season-score-actions"><button class="primary save-result" data-id="${m.id}" data-week="${m.week}">Save Result</button>
+         ${m.played ? `<button class="secondary clear-result" data-id="${m.id}">Clear</button>` : ""}</div>
        </div>`
       : "";
   return `<div class="season-match ${m.revealed ? "season-match--revealed" : ""}">
@@ -119,6 +119,8 @@ renderSchedule = async function () {
     if (seasonSelectedTeam !== "all") params.set("teamId", seasonSelectedTeam);
     return "/api/flow/schedule" + (params.size ? "?" + params : "");
   };
+  if (seasonSelectedWeek === null)
+    seasonSelectedWeek = String(state.settings.currentWeek);
   const initialQuery = scheduleQuery();
   const [initialGames, calendar, lockedWeeks] = await Promise.all([
     api(initialQuery),
@@ -261,10 +263,10 @@ renderPlayoffs = async function () {
             state.user.role === "MANAGER" &&
             lockedWeeks[String(week)] !== true
               ? `<div class="toolbar season-score-controls">
-               <input class="score-home inline-input" data-id="${game.id}" type="number" min="0" max="2" step="1" value="${game.homeScore ?? ""}" placeholder="Home">
-               <input class="score-away inline-input" data-id="${game.id}" type="number" min="0" max="2" step="1" value="${game.awayScore ?? ""}" placeholder="Away">
-               <button class="primary save-result" data-id="${game.id}">Save</button>
-               ${game.played ? `<button class="secondary clear-result" data-id="${game.id}">Clear</button>` : ""}
+               <label class="season-score-field"><span>${esc(game.homeTeam)}</span><input class="score-home inline-input" data-id="${game.id}" type="number" min="0" max="2" step="1" value="${game.homeScore ?? ""}" placeholder="${esc(game.homeTeam)}" aria-label="${esc(game.homeTeam)} score" title="${esc(game.homeTeam)} score"></label>
+               <label class="season-score-field"><span>${esc(game.awayTeam)}</span><input class="score-away inline-input" data-id="${game.id}" type="number" min="0" max="2" step="1" value="${game.awayScore ?? ""}" placeholder="${esc(game.awayTeam)}" aria-label="${esc(game.awayTeam)} score" title="${esc(game.awayTeam)} score"></label>
+               <div class="season-score-actions"><button class="primary save-result" data-id="${game.id}">Save</button>
+               ${game.played ? `<button class="secondary clear-result" data-id="${game.id}">Clear</button>` : ""}</div>
              </div>`
               : "";
           return `<div class="playoff-game ${game.ready ? "" : "awaiting"}">
