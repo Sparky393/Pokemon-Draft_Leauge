@@ -87,9 +87,9 @@ class EgressRegressionTest {
         .andExpect(jsonPath("$.length()").value(1))
         .andExpect(jsonPath("$[0].title").value("FAAB bid won!"));
     assertEquals(
-        3,
+        4,
         SqlCapture.queries.stream().filter(q -> q.startsWith("select ")).count(),
-        "Far-away deadlines need only identity, settings, and a narrow won-notice query");
+        "Far-away deadlines need identity, settings, and narrow score and won-notice queries");
     league = settings.findById(1L).orElseThrow();
     league.setLineupDeadline(LocalDateTime.now(ZoneId.of("America/New_York")).plusHours(2));
     settings.saveAndFlush(league);

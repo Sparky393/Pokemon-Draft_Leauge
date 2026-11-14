@@ -34,8 +34,9 @@
       button.setAttribute("aria-expanded", "true");
     }
   }
-  $notice("#league-notices-toggle").onclick = () => {
+  $notice("#league-notices-toggle").onclick = async () => {
     toggle(noticePanel, $notice("#league-notices-toggle"));
+    if (!noticePanel.classList.contains("hidden")) await checkNotices();
     markRead();
   };
   $notice("#league-browser-alerts").onclick = async () => {

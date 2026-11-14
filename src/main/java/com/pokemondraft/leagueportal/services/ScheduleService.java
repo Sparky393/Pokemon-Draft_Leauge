@@ -169,9 +169,58 @@ public class ScheduleService {
     return home + away == 3 && home >= 0 && away >= 0 && home <= 3 && away <= 3;
   }
 
+  private Matchup editableMatch(Long id) {
+    Matchup m = matchups.findForUpdate(id).orElseThrow(() ->
+        new ResponseStatusException(HttpStatus.NOT_FOUND, "Match not found."));
+    weekLocks.requireEditable(m.getWeek());
+    if (m.getWeek() < 1 || m.getWeek() > SeasonCalendar.FINAL_WEEK
+        || !SeasonCalendar.week(m.getWeek()).lineupRequired())
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This week has no scheduled match.");
+    return m;
+  }
+
+  private void requireParticipant(Matchup m, AppUser user) {
+    if (user.getRole() != Role.COACH || user.getTeamId() == null
+        || (!user.getTeamId().equals(m.getHomeTeamId())
+            && !user.getTeamId().equals(m.getAwayTeamId())))
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only submit or review your own matches.");
+  }
+
+  @Transactional
+  public void submitResult(Long id, int home, int away, AppUser user) {
+    Matchup m = editableMatch(id);
+    requireParticipant(m, user);
+    if (m.isPlayed() || m.getSubmissionToken() != null)
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "This match already has a result or submission. Ask an admin to resolve it.");
+    if (!validSeriesScore(m.getWeek(), home, away))
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a valid series score.");
+    m.submitResult(home, away, user.getTeamId());
+    matchups.save(m);
+  }
+
+  @Transactional
+  public void reviewResult(Long id, String token, boolean approve, AppUser user) {
+    Matchup m = editableMatch(id);
+    boolean manager = user.getRole() == Role.MANAGER;
+    if (!manager) {
+      requireParticipant(m, user);
+      if (user.getTeamId().equals(m.getSubmittedByTeamId()))
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "The opposing team must review your submission.");
+    }
+    if (token == null || !token.equals(m.getSubmissionToken()) || m.isPlayed()
+        || (!manager && !"PENDING".equals(m.getSubmissionStatus())))
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Submission changed or needs admin resolution. Refresh this match.");
+    if (approve) {
+      setResult(id, m.getPendingHomeScore(), m.getPendingAwayScore());
+    } else {
+      m.disputeResult();
+      matchups.save(m);
+    }
+  }
+
   @Transactional
   public void setResult(Long matchupId, int homeScore, int awayScore) {
-    Matchup m = matchups.findById(matchupId).orElseThrow();
+    Matchup m = editableMatch(matchupId);
     weekLocks.requireEditable(m.getWeek());
     if (m.getWeek() < 1
         || m.getWeek() > SeasonCalendar.FINAL_WEEK
@@ -187,6 +236,7 @@ public class ScheduleService {
     m.setHomeScore(homeScore);
     m.setAwayScore(awayScore);
     m.setPlayed(true);
+    m.clearSubmission();
     matchups.save(m);
     recalculateStandings();
     syncPlayoffs();
@@ -194,11 +244,12 @@ public class ScheduleService {
 
   @Transactional
   public void clearResult(Long matchupId) {
-    Matchup m = matchups.findById(matchupId).orElseThrow();
+    Matchup m = editableMatch(matchupId);
     weekLocks.requireEditable(m.getWeek());
     m.setHomeScore(null);
     m.setAwayScore(null);
     m.setPlayed(false);
+    m.clearSubmission();
     matchups.save(m);
     recalculateStandings();
     syncPlayoffs();
@@ -423,6 +474,9 @@ public class ScheduleService {
       row.put("id", game == null ? null : game.getId());
       row.put("played", game != null && game.isPlayed());
       row.put("ready", game != null);
+      row.put("homeTeamId", slot.home());
+      row.put("awayTeamId", slot.away());
+      if (game != null) row.putAll(game.submissionView());
       games.add(row);
     }
     long remaining =

@@ -14,6 +14,41 @@ public class Matchup {
   private Integer homeScore;
   private Integer awayScore;
   private boolean played;
+  private Integer pendingHomeScore;
+  private Integer pendingAwayScore;
+  private Long submittedByTeamId;
+  private String submissionToken;
+  private String submissionStatus;
+
+  public Integer getPendingHomeScore() { return pendingHomeScore; }
+  public Integer getPendingAwayScore() { return pendingAwayScore; }
+  public Long getSubmittedByTeamId() { return submittedByTeamId; }
+  public String getSubmissionToken() { return submissionToken; }
+  public String getSubmissionStatus() { return submissionStatus; }
+  public void submitResult(int home, int away, Long teamId) {
+    pendingHomeScore = home;
+    pendingAwayScore = away;
+    submittedByTeamId = teamId;
+    submissionToken = java.util.UUID.randomUUID().toString();
+    submissionStatus = "PENDING";
+  }
+  public void disputeResult() { submissionStatus = "DISPUTED"; }
+  public void clearSubmission() {
+    pendingHomeScore = null;
+    pendingAwayScore = null;
+    submittedByTeamId = null;
+    submissionToken = null;
+    submissionStatus = null;
+  }
+  public java.util.Map<String, Object> submissionView() {
+    java.util.Map<String, Object> view = new java.util.LinkedHashMap<>();
+    view.put("pendingHomeScore", pendingHomeScore);
+    view.put("pendingAwayScore", pendingAwayScore);
+    view.put("submittedByTeamId", submittedByTeamId);
+    view.put("submissionToken", submissionToken);
+    view.put("submissionStatus", submissionStatus);
+    return view;
+  }
 
   public Matchup() {}
 

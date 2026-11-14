@@ -297,7 +297,7 @@ class PlayoffSimulationTest {
       Collections.shuffle(teamRows, random);
       when(teams.findAllMetadata()).thenAnswer(inv -> new ArrayList<>(teamRows));
       when(matchups.findAll()).thenAnswer(inv -> new ArrayList<>(rows.values()));
-      when(matchups.findById(anyLong()))
+      when(matchups.findForUpdate(anyLong()))
           .thenAnswer(inv -> Optional.ofNullable(rows.get(inv.<Long>getArgument(0))));
       when(matchups.save(any(Matchup.class)))
           .thenAnswer(

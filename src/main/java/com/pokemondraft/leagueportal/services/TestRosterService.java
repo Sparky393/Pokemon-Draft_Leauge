@@ -208,8 +208,10 @@ public class TestRosterService {
         // Remove historical superseded fixtures and dynamically generated
         // playoff rounds. The published regular-season schedule remains.
         matchups.delete(m);
-      } else if (m.isPlayed() || m.getHomeScore() != null || m.getAwayScore() != null) {
+      } else if (m.isPlayed() || m.getHomeScore() != null || m.getAwayScore() != null
+          || m.getSubmissionToken() != null) {
         m.setPlayed(false);
+        m.clearSubmission();
         m.setHomeScore(null);
         m.setAwayScore(null);
         matchups.save(m);

@@ -2,8 +2,27 @@
 let seasonSelectedWeek = null;
 let seasonSelectedTeam = "all";
 
+function seasonResultTools(m, locked = false) {
+  const manager = state.user.role === "MANAGER";
+  const participant = state.user.role === "COACH" && state.user.teamId != null &&
+    [m.homeTeamId, m.awayTeamId].includes(state.user.teamId);
+  const pending = m.submissionToken != null;
+  let html = pending ? `<p class="muted">${m.submissionStatus === "DISPUTED" ? "Disputed — awaiting admin resolution" : "Pending approval"}: ${m.pendingHomeScore} – ${m.pendingAwayScore}</p>` : "";
+  if (locked) return html + '<p class="season-locked-note">🔒 Results locked — an admin must unlock this week to make corrections.</p>';
+  if (pending && (manager || (participant && state.user.teamId !== m.submittedByTeamId && m.submissionStatus === "PENDING"))) {
+    html += `<div class="toolbar"><button class="primary review-result" data-id="${m.id}" data-token="${esc(m.submissionToken)}" data-approve="true">Approve score</button>${manager ? "" : `<button class="secondary review-result" data-id="${m.id}" data-token="${esc(m.submissionToken)}" data-approve="false">Dispute score</button>`}</div>`;
+  }
+  if (manager || (participant && !m.played && !pending)) {
+    html += `<div class="toolbar season-score-controls">
+      <label class="season-score-field"><span>${esc(m.homeTeam)}</span><input class="score-home inline-input" data-id="${m.id}" type="number" min="0" max="${m.week >= 14 ? 2 : 3}" step="1" value="${m.pendingHomeScore ?? m.homeScore ?? ""}" aria-label="${esc(m.homeTeam)} score"></label>
+      <label class="season-score-field"><span>${esc(m.awayTeam)}</span><input class="score-away inline-input" data-id="${m.id}" type="number" min="0" max="${m.week >= 14 ? 2 : 3}" step="1" value="${m.pendingAwayScore ?? m.awayScore ?? ""}" aria-label="${esc(m.awayTeam)} score"></label>
+      <div class="season-score-actions"><button class="primary save-result" data-id="${m.id}" data-week="${m.week}">${manager ? "Save final result" : "Submit for approval"}</button>
+      ${manager && (m.played || pending) ? `<button class="secondary clear-result" data-id="${m.id}">Clear</button>` : ""}</div></div>`;
+  }
+  return html;
+}
+
 function seasonMatchCard(m, locked = false) {
-  const maxScore = m.week >= 14 ? 2 : 3;
   const score = m.played ? m.homeScore + " – " + m.awayScore : "vs";
   const status = m.revealed
     ? '<div class="lineup-reveal"><div><h4>' +
@@ -31,22 +50,28 @@ function seasonMatchCard(m, locked = false) {
       (m.awaySubmitted ? "Submitted" : "Not submitted") +
       '</span></div>' +
       '<p class="season-lineup-note">Lineups hidden until both submit</p></div>';
-  const tools = locked
-    ? '<p class="season-locked-note">🔒 Final results — locked by commissioner</p>'
-    : state.user.role === "MANAGER"
-      ? `<div class="toolbar season-score-controls">
-         <label class="season-score-field"><span>${esc(m.homeTeam)}</span><input class="score-home inline-input" data-id="${m.id}" type="number" min="0" max="${maxScore}" step="1" value="${m.homeScore ?? ""}" placeholder="${esc(m.homeTeam)}" aria-label="${esc(m.homeTeam)} score" title="${esc(m.homeTeam)} score"></label>
-         <label class="season-score-field"><span>${esc(m.awayTeam)}</span><input class="score-away inline-input" data-id="${m.id}" type="number" min="0" max="${maxScore}" step="1" value="${m.awayScore ?? ""}" placeholder="${esc(m.awayTeam)}" aria-label="${esc(m.awayTeam)} score" title="${esc(m.awayTeam)} score"></label>
-         <div class="season-score-actions"><button class="primary save-result" data-id="${m.id}" data-week="${m.week}">Save Result</button>
-         ${m.played ? `<button class="secondary clear-result" data-id="${m.id}">Clear</button>` : ""}</div>
-       </div>`
-      : "";
+  const tools = seasonResultTools(m, locked);
   return `<div class="season-match ${m.revealed ? "season-match--revealed" : ""}">
     <div class="season-versus"><strong>${teamBrand(m.homeTeamId)}</strong><span>${score}</span><strong>${teamBrand(m.awayTeamId)}</strong></div>
     ${status}${tools}</div>`;
 }
 
 function wireSeasonScores(scope, refresh, playoff = false) {
+  scope.querySelectorAll(".review-result").forEach((button) => {
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        await api(`/api/results/${button.dataset.id}/review`, {
+          method: "POST",
+          body: { token: button.dataset.token, approve: button.dataset.approve === "true" },
+        });
+        toast(button.dataset.approve === "true" ? "Result approved" : "Dispute sent to admins");
+        await refresh();
+      } catch (error) {
+        toast(error.message, true);
+      } finally { button.disabled = false; }
+    };
+  });
   scope.querySelectorAll(".save-result").forEach((button) => {
     button.onclick = async () => {
       const id = button.dataset.id;
@@ -76,11 +101,11 @@ function wireSeasonScores(scope, refresh, playoff = false) {
           true,
         );
       try {
-        await api(`/api/manager/results/${id}`, {
+        await api(state.user.role === "MANAGER" ? `/api/manager/results/${id}` : `/api/results/${id}`, {
           method: "POST",
           body: { homeScore: Number(home), awayScore: Number(away) },
         });
-        toast("Result saved");
+        toast(state.user.role === "MANAGER" ? "Result finalized" : "Score submitted for approval");
         await refresh();
       } catch (error) {
         toast(error.message, true);
@@ -258,17 +283,7 @@ renderPlayoffs = async function () {
           const score = game.played
             ? `${game.homeScore} – ${game.awayScore}`
             : "vs";
-          const inputs =
-            game.ready &&
-            state.user.role === "MANAGER" &&
-            lockedWeeks[String(week)] !== true
-              ? `<div class="toolbar season-score-controls">
-               <label class="season-score-field"><span>${esc(game.homeTeam)}</span><input class="score-home inline-input" data-id="${game.id}" type="number" min="0" max="2" step="1" value="${game.homeScore ?? ""}" placeholder="${esc(game.homeTeam)}" aria-label="${esc(game.homeTeam)} score" title="${esc(game.homeTeam)} score"></label>
-               <label class="season-score-field"><span>${esc(game.awayTeam)}</span><input class="score-away inline-input" data-id="${game.id}" type="number" min="0" max="2" step="1" value="${game.awayScore ?? ""}" placeholder="${esc(game.awayTeam)}" aria-label="${esc(game.awayTeam)} score" title="${esc(game.awayTeam)} score"></label>
-               <div class="season-score-actions"><button class="primary save-result" data-id="${game.id}">Save</button>
-               ${game.played ? `<button class="secondary clear-result" data-id="${game.id}">Clear</button>` : ""}</div>
-             </div>`
-              : "";
+          const inputs = game.ready ? seasonResultTools(game, lockedWeeks[String(week)] === true) : "";
           return `<div class="playoff-game ${game.ready ? "" : "awaiting"}">
           <div class="playoff-game-label">${esc(game.division)} · ${esc(game.round)}</div>
           <div class="season-versus"><strong>${teamBrand(game.homeTeam)}</strong><span>${score}</span><strong>${teamBrand(game.awayTeam)}</strong></div>

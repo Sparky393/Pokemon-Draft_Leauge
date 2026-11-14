@@ -121,6 +121,7 @@ public class LeagueFlowController {
       m.put("awayTeamId", x.getAwayTeamId());
       m.put("homeTeam", names.get(x.getHomeTeamId()));
       m.put("awayTeam", names.get(x.getAwayTeamId()));
+      m.putAll(x.submissionView());
       m.put("homeScore", x.getHomeScore());
       m.put("awayScore", x.getAwayScore());
       m.put("played", x.isPlayed());

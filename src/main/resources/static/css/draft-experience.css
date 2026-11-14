@@ -280,3 +280,16 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Keep all navigation and notification controls reachable on shorter desktops. */
+@media (min-width: 801px) {
+  .sidebar {
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+  }
+  .sidebar > * {
+    flex-shrink: 0;
+  }
+}

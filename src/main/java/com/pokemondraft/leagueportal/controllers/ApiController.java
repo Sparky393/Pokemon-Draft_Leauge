@@ -323,6 +323,18 @@ public class ApiController {
 
   public record ResultRequest(int homeScore, int awayScore) {}
 
+  @PostMapping("/results/{id}")
+  public void submitResult(@PathVariable Long id, @RequestBody ResultRequest r, HttpSession session) {
+    schedule.submitResult(id, r.homeScore(), r.awayScore(), auth.current(session));
+  }
+
+  public record ResultReview(String token, boolean approve) {}
+
+  @PostMapping("/results/{id}/review")
+  public void reviewResult(@PathVariable Long id, @RequestBody ResultReview r, HttpSession session) {
+    schedule.reviewResult(id, r.token(), r.approve(), auth.current(session));
+  }
+
   @PostMapping("/manager/results/{id}")
   public void result(@PathVariable Long id, @RequestBody ResultRequest r, HttpSession session) {
     auth.manager(session);

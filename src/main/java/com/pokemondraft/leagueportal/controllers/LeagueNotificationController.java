@@ -55,16 +55,18 @@ public class LeagueNotificationController {
   public List<Notice> myNotifications(HttpSession session) {
     AppUser user = auth.current(session);
     if (user.getRole() == Role.MANAGER) {
-      return commissionerReminders
+      List<Notice> out = new ArrayList<>(commissionerReminders
           .remindersAt(LocalDate.now(ZoneId.of("America/New_York")))
           .stream()
           .map(n -> new Notice(n.id(), n.title(), n.message(), "manager"))
-          .toList();
+          .toList());
+      out.addAll(scoreNotices(null, "DISPUTED"));
+      return out;
     }
     if (user.getRole() != Role.COACH || user.getTeamId() == null) return List.of();
     Long teamId = user.getTeamId();
     LeagueSettings league = settings.findById(1L).orElseGet(LeagueSettings::new);
-    List<Notice> out = new ArrayList<>();
+    List<Notice> out = new ArrayList<>(scoreNotices(teamId, "PENDING"));
 
     if (league.isDraftOpen() && !league.isDraftFinalized()) {
       long count = picks.count();
@@ -116,4 +118,18 @@ public class LeagueNotificationController {
     }
     return out;
   }
+  private List<Notice> scoreNotices(Long teamId, String status) {
+    boolean disputed = "DISPUTED".equals(status);
+    return matchups.findScoreNotices(teamId, status).stream()
+        .map(m -> new Notice(
+            "score:" + m.getId() + ":" + m.getSubmissionToken() + ":" + status,
+            disputed ? "Disputed score needs review" : "Match score needs your approval",
+            "Week " + m.getWeek() + ": " + m.getHomeTeam() + " " + m.getHomeScore()
+                + " – " + m.getAwayScore() + " " + m.getAwayTeam()
+                + (disputed ? ". Review the dispute and finalize or correct the result."
+                    : ". Approve or dispute the submitted score."),
+            "schedule"))
+        .toList();
+  }
+
 }

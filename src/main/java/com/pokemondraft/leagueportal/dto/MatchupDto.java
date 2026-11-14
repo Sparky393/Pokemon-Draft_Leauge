@@ -9,4 +9,9 @@ public record MatchupDto(
     String awayTeam,
     Integer homeScore,
     Integer awayScore,
-    boolean played) {}
+    boolean played,
+    Integer pendingHomeScore,
+    Integer pendingAwayScore,
+    Long submittedByTeamId,
+    String submissionToken,
+    String submissionStatus) {}

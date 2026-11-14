@@ -45,7 +45,8 @@ public final class LeagueMapper {
         teamNames.get(matchup.getAwayTeamId()),
         matchup.getHomeScore(),
         matchup.getAwayScore(),
-        matchup.isPlayed());
+        matchup.isPlayed(), matchup.getPendingHomeScore(), matchup.getPendingAwayScore(),
+        matchup.getSubmittedByTeamId(), matchup.getSubmissionToken(), matchup.getSubmissionStatus());
   }
 
   public static UserDto user(AppUser user) {

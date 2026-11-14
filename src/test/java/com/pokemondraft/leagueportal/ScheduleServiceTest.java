@@ -23,7 +23,7 @@ class ScheduleServiceTest {
     org.springframework.test.util.ReflectionTestUtils.setField(home, "id", 1L);
     org.springframework.test.util.ReflectionTestUtils.setField(away, "id", 2L);
     Matchup match = new Matchup(1, 1L, 2L);
-    when(matchups.findById(5L)).thenReturn(Optional.of(match));
+    when(matchups.findForUpdate(5L)).thenReturn(Optional.of(match));
     when(matchups.findAll()).thenReturn(List.of(match));
     when(teams.findAllMetadata()).thenReturn(List.of(home, away));
     schedule.setResult(5L, 2, 1);
@@ -69,7 +69,7 @@ class ScheduleServiceTest {
     org.springframework.test.util.ReflectionTestUtils.setField(home, "id", 1L);
     org.springframework.test.util.ReflectionTestUtils.setField(away, "id", 2L);
     Matchup m = new Matchup(2, 1L, 2L);
-    when(matchups.findById(2L)).thenReturn(Optional.of(m));
+    when(matchups.findForUpdate(2L)).thenReturn(Optional.of(m));
     when(matchups.findAll()).thenReturn(List.of(m));
     when(teams.findAllMetadata()).thenReturn(List.of(home, away));
     assertThrows(
@@ -92,8 +92,8 @@ class ScheduleServiceTest {
             matchups,
             mock(LeagueSettingsRepository.class),
             mock(WeekLockService.class));
-    when(matchups.findById(2L)).thenReturn(Optional.of(new Matchup(2, 1L, 2L)));
-    when(matchups.findById(14L)).thenReturn(Optional.of(new Matchup(14, 1L, 2L)));
+    when(matchups.findForUpdate(2L)).thenReturn(Optional.of(new Matchup(2, 1L, 2L)));
+    when(matchups.findForUpdate(14L)).thenReturn(Optional.of(new Matchup(14, 1L, 2L)));
     for (int[] bad : new int[][] {{3, 1}, {3, 2}, {2, 0}, {2, 2}, {-1, 4}})
       assertThrows(
           org.springframework.web.server.ResponseStatusException.class,
