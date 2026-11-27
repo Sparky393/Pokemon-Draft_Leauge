@@ -187,6 +187,7 @@ renderBids = async function () {
   let wanted = null;
   $("#fa-content").innerHTML =
     `<div class="card"><div class="section-title"><div><h2>Choose a Free Agent</h2><p class="muted">Click a card just like the draft.</p></div><span class="pool-count">Roster $${currentValue}/$100</span></div>${finalFilterBar("fa", true)}<div id="fa-grid" class="pokemon-card-grid force-fa-grid"></div><div class="selection-footer faab-footer"><div><strong id="fa-choice">No free agent selected</strong><div id="fa-value-preview" class="muted">Choose who you would drop if you win.</div></div><div class="toolbar"><select id="bid-drop"><option value="">${roster.length >= 10 ? "Choose Pokémon to drop" : "No drop / open slot"}</option>${roster.map((p) => `<option value="${p.pokemonId}">${esc(p.name)} · $${p.price}</option>`).join("")}</select><input id="bid-amount" type="number" min="1" max="${me?.faBudget ?? 0}" placeholder="FAAB $"><button id="submit-bid" class="primary" disabled>Submit Blind Bid</button></div></div></div><div class="card"><h2>My Bids</h2>${bidTable(list)}</div>`;
+  wireFaabWithdrawButtons();
   const preview = () => {
     const w = free.find((p) => p.id === wanted),
       drop = roster.find((p) => p.pokemonId === Number($("#bid-drop").value));

@@ -31,6 +31,35 @@
       <tbody>${list.map((b) => `<tr><td>${esc(teamName(b.teamId))}</td><td>${esc(bidPokemonName(b, "wanted"))}</td><td>${esc(bidPokemonName(b, "drop"))}</td><td>$${b.amount}</td><td>${esc(b.status)}</td>${manager ? "" : `<td>${b.status === "PENDING" ? `<button type="button" class="secondary cancel-faab-bid" data-id="${b.id}">Withdraw</button>` : "—"}</td>`}</tr>`).join("") || `<tr><td colspan="${manager ? 5 : 6}">No bids yet</td></tr>`}</tbody></table></div></div>`;
   };
 
+  window.wireFaabWithdrawButtons = function () {
+    $$("#fa-content .cancel-faab-bid").forEach((button) => {
+      button.disabled = !state.settings?.waiverWindowOpen;
+      if (button.disabled) {
+        button.title =
+          state.settings?.waiverClosedReason || "The waiver window is closed.";
+      }
+      button.onclick = async () => {
+        if (
+          !confirm(
+            "Withdraw this pending FAAB bid? It will no longer be eligible to win.",
+          )
+        )
+          return;
+        button.disabled = true;
+        try {
+          await api(`/api/free-agency/bids/${button.dataset.id}`, {
+            method: "DELETE",
+          });
+          toast("Pending bid withdrawn");
+          await renderBids();
+        } catch (error) {
+          toast(error.message, true);
+          button.disabled = false;
+        }
+      };
+    });
+  };
+
   window.renderBids = async function () {
     await refreshBase();
     await loadPokemonNames();
@@ -101,28 +130,7 @@
       <p id="bid-preview" class="small muted" role="status" aria-live="polite"></p>
       <p id="bid-error" class="form-error hidden" role="alert"></p></div>${bidTable(list)}`;
 
-    $("#fa-content .cancel-faab-bid").forEach((button) => {
-      button.disabled = !open;
-      button.onclick = async () => {
-        if (
-          !confirm(
-            "Withdraw this pending FAAB bid? It will no longer be eligible to win.",
-          )
-        )
-          return;
-        button.disabled = true;
-        try {
-          await api(`/api/free-agency/bids/${button.dataset.id}`, {
-            method: "DELETE",
-          });
-          toast("Pending bid withdrawn");
-          await renderBids();
-        } catch (error) {
-          toast(error.message, true);
-          button.disabled = false;
-        }
-      };
-    });
+    wireFaabWithdrawButtons();
 
     const preview = () => {
       const wanted = free.find((p) => p.id === Number($("#bid-wanted").value));
