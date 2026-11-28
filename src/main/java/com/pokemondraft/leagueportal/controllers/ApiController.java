@@ -544,6 +544,8 @@ public class ApiController {
     m.put("waiverWindowOpen", waiver.open());
     m.put("waiverClosedReason", waiver.reason());
     m.put("waiverPeriodsProcessed", waiver.processed());
+    m.put("waiverProcessingOpen", waiver.processingReason() == null);
+    m.put("waiverProcessingReason", waiver.processingReason());
     return m;
   }
 

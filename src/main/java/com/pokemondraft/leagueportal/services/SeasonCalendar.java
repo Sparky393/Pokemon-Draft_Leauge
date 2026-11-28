@@ -196,9 +196,8 @@ public final class SeasonCalendar {
                 item.put(
                     "waiverNotes",
                     List.of(
-                        "Period 1: November 25–28 until 7 PM ET; process by end of November 28",
-                        "Period 2: November 28 after 7 PM–December 1 until 7 PM ET; process by end"
-                            + " of December 1"));
+                        "Period 1: Bidding closes at 12:00 AM ET on November 28; process that day",
+                        "Period 2: Bidding opens after Period 1 is processed and closes at 12:00 AM ET on December 1; process that day"));
               }
               return item;
             })

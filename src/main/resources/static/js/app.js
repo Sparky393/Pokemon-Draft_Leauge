@@ -454,9 +454,9 @@ async function renderManager() {
       </div></div>
       <section class="card manager-faab-process" id="manager-faab-process">
         <h2>Process FAAB Bids</h2>
-        <p class="muted">Blind bids stay private. Process manually after 8:00 PM Eastern on November 28 and December 1. Bidding closes at 7:00 PM Eastern on each date. Winners appear in Transaction History.</p>
-        <button type="button" class="primary" id="manager-process-faab">Process Bids</button>
-        <p class="muted small" id="manager-faab-message" role="status"></p>
+        <p class="muted">Blind bids stay private. Processing opens when bidding closes at 12:00 AM Eastern on November 28 and December 1. Winners appear in Transaction History.</p>
+        <button type="button" class="primary" id="manager-process-faab" ${state.settings.waiverProcessingOpen ? "" : "disabled"}>Process Bids</button>
+        <p class="muted small" id="manager-faab-message" role="status">${esc(state.settings.waiverProcessingReason || "")}</p>
       </section>
     </div>`;
   $("#manager-process-faab").addEventListener("click", async () => {
@@ -483,7 +483,7 @@ async function renderManager() {
       toast(error.message, true);
       $("#manager-faab-message").textContent = error.message;
     } finally {
-      button.disabled = false;
+      button.disabled = !state.settings.waiverProcessingOpen;
     }
   });
   $("#save-settings").addEventListener("click", async () => {

@@ -15,10 +15,10 @@ public class FreeAgencyService {
   private static final int ROSTER_LIMIT = 10, ROSTER_BUDGET = 100;
   private static final ZoneId EASTERN = ZoneId.of("America/New_York");
   private static final LocalDateTime[] CLOSES = {
-    LocalDateTime.of(2026, 11, 28, 19, 0), LocalDateTime.of(2026, 12, 1, 19, 0)
+    LocalDateTime.of(2026, 11, 28, 0, 0), LocalDateTime.of(2026, 12, 1, 0, 0)
   };
   private static final LocalDateTime[] OPENS = {
-    LocalDateTime.of(2026, 11, 25, 0, 0), LocalDateTime.of(2026, 11, 28, 19, 0)
+    LocalDateTime.of(2026, 11, 25, 0, 0), CLOSES[0]
   };
   private final Clock clock;
   private final FreeAgentBidRepository bids;
@@ -78,11 +78,39 @@ public class FreeAgencyService {
     return (int) transactions.countByType("WAIVER_PERIOD_PROCESSED");
   }
 
-  public record WaiverStatus(boolean open, String reason, int processed) {}
+  public record WaiverStatus(boolean open, String reason, int processed, String processingReason) {}
 
   /** One fresh snapshot for API settings; no cross-request cache or stale bids. */
   public WaiverStatus waiverStatus(LeagueSettings league) {
     int processed = waiverPeriodsProcessed();
+    String reason = waiverPrerequisiteReason(league, processed);
+    if (reason != null) return new WaiverStatus(false, reason, processed, reason);
+
+    LocalDateTime now = LocalDateTime.now(clock.withZone(EASTERN));
+    boolean beforeCutoff = now.isBefore(CLOSES[processed]);
+    boolean open = !now.isBefore(OPENS[processed]) && beforeCutoff;
+    String biddingReason =
+        open
+            ? null
+            : "FAAB Period "
+                + (processed + 1)
+                + " accepts bids only from "
+                + OPENS[processed]
+                + " through before "
+                + CLOSES[processed]
+                + " Eastern (midnight cutoff). Current Eastern time: "
+                + now
+                + ".";
+    String processingReason =
+        beforeCutoff
+            ? "Processing opens at 12:00 AM Eastern on "
+                + (processed == 0 ? "November 28" : "December 1")
+                + "."
+            : null;
+    return new WaiverStatus(open, biddingReason, processed, processingReason);
+  }
+
+  private String waiverPrerequisiteReason(LeagueSettings league, int processed) {
     String reason;
     int week = league.getCurrentWeek();
     if (week < 4)
@@ -101,23 +129,9 @@ public class FreeAgencyService {
             "All 8 Week 3 game results must be recorded before Week 4 free agency opens ("
                 + completed
                 + "/8 complete).";
-      else {
-        LocalDateTime now = LocalDateTime.now(clock.withZone(EASTERN));
-        reason =
-            !now.isBefore(OPENS[processed]) && now.isBefore(CLOSES[processed])
-                ? null
-                : "FAAB Period "
-                    + (processed + 1)
-                    + " accepts bids only from "
-                    + OPENS[processed]
-                    + " through before "
-                    + CLOSES[processed]
-                    + " Eastern (7:00 PM cutoff). Current Eastern time: "
-                    + now
-                    + ".";
-      }
+      else reason = null;
     }
-    return new WaiverStatus(reason == null, reason, processed);
+    return reason;
   }
 
   public boolean isWaiverWindowOpen() {
@@ -209,14 +223,9 @@ public class FreeAgencyService {
   public Map<String, Object> processBids() {
     LeagueSettings league =
         settings.lockForDraft().orElseGet(() -> settings.findById(1L).orElseThrow());
-    int processed = waiverPeriodsProcessed();
-    // Commissioner processes only after bidding closes; allow overdue processing
-    // so missing the end-of-day target cannot permanently strand a period.
-    if (waiverClosedForProcessing(league, processed))
-      throw bad(
-          "FAAB processing is only available after 7:00 PM Eastern on "
-              + (processed == 0 ? "November 28" : "December 1")
-              + ".");
+    WaiverStatus waiver = waiverStatus(league);
+    if (waiver.processingReason() != null) throw bad(waiver.processingReason());
+    int processed = waiver.processed();
     List<FreeAgentBid> pending = bids.findByStatus(BidStatus.PENDING);
     Map<Long, List<FreeAgentBid>> groups = new LinkedHashMap<>();
     for (FreeAgentBid bid : pending)
@@ -296,14 +305,6 @@ public class FreeAgencyService {
     league.setWaiverProcessed(period >= 2);
     settings.save(league);
     return Map.of("winners", winners, "wheels", wheels, "period", period);
-  }
-
-  private boolean waiverClosedForProcessing(LeagueSettings league, int period) {
-    if (league.getCurrentWeek() != 4 || league.isWaiverProcessed() || period >= 2) return true;
-    List<Matchup> games = matchups.findByWeekOrderByIdAsc(3);
-    return games.size() != 8
-        || games.stream().anyMatch(m -> !m.isPlayed())
-        || LocalDateTime.now(clock.withZone(EASTERN)).isBefore(CLOSES[period]);
   }
 
   private boolean canApplyBid(FreeAgentBid b) {

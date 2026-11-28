@@ -69,7 +69,7 @@
     if (state.user.role === "MANAGER") {
       const pending = list.filter((b) => b.status === "PENDING").length;
       $("#fa-content").innerHTML =
-        `<div class="card"><div class="section-title"><div><h2>Blind FAAB Processing</h2><p class="muted">${pending} pending bid${pending === 1 ? "" : "s"}. Processing awards each free agent to the highest valid bid; worse record wins ties; identical records use a random draw.</p></div><button id="process-bids" class="primary" ${pending && state.settings?.waiverWindowOpen ? "" : "disabled"}>Process Pending Bids</button></div></div>${bidTable(list)}`;
+        `<div class="card"><div class="section-title"><div><h2>Blind FAAB Processing</h2><p class="muted">${pending} pending bid${pending === 1 ? "" : "s"}. Processing awards each free agent to the highest valid bid; worse record wins ties; identical records use a random draw.</p></div><button id="process-bids" class="primary" ${state.settings?.waiverProcessingOpen ? "" : "disabled"}>Process Pending Bids</button></div></div>${bidTable(list)}`;
       const button = $("#process-bids");
       if (button)
         button.addEventListener("click", async () => {

@@ -166,7 +166,7 @@ renderBids = async function () {
     free = await api("/api/pokemon/free-agents");
   if (state.user.role === "MANAGER") {
     $("#fa-content").innerHTML =
-      `<div class="card"><div class="section-title"><div><h2>Week 4 Waiver Processing</h2><p class="muted">Two periods (Nov 25–27 and Nov 28–30). Each coach has $3 FAAB total across both periods. Processing is commissioner-controlled.</p><p class="muted">Completed: ${state.settings.waiverPeriodsProcessed ?? 0} / 2 periods.</p></div><button id="process-bids" class="primary" ${state.settings.waiverWindowOpen ? "" : "disabled"}>Process Period ${Math.min((state.settings.waiverPeriodsProcessed ?? 0) + 1, 2)}</button></div></div><div class="card"><h2>All Bids</h2>${bidTable(list)}</div>`;
+      `<div class="card"><div class="section-title"><div><h2>Week 4 Waiver Processing</h2><p class="muted">Processing opens at 12:00 AM Eastern on November 28 and December 1. Each coach has $3 FAAB total across both periods.</p><p class="muted">Completed: ${state.settings.waiverPeriodsProcessed ?? 0} / 2 periods.</p><p class="muted">${esc(state.settings.waiverProcessingReason || "")}</p></div><button id="process-bids" class="primary" ${state.settings.waiverProcessingOpen ? "" : "disabled"}>Process Period ${Math.min((state.settings.waiverPeriodsProcessed ?? 0) + 1, 2)}</button></div></div><div class="card"><h2>All Bids</h2>${bidTable(list)}</div>`;
     $("#process-bids").onclick = async () => {
       try {
         const r = await api("/api/manager/free-agency/process", {

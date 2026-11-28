@@ -80,25 +80,27 @@ class FreeAgencyServiceTest {
   }
 
   @Test
-  void periodsHaveExactSevenPmEasternCutoffs() {
+  void periodsHaveExactMidnightEasternCutoffs() {
     at(11, 24, 23, 59);
     assertFalse(service.isWaiverWindowOpen());
     at(11, 25, 0, 0);
     assertTrue(service.isWaiverWindowOpen());
-    at(11, 28, 18, 59);
+    at(11, 27, 23, 59);
     assertTrue(service.isWaiverWindowOpen());
-    at(11, 28, 19, 0);
+    assertNotNull(service.waiverStatus(config).processingReason());
+    at(11, 28, 0, 0);
     assertFalse(service.isWaiverWindowOpen());
+    assertNull(service.waiverStatus(config).processingReason());
     assertEquals(
         HttpStatus.BAD_REQUEST,
         assertThrows(ResponseStatusException.class, () -> service.submitBid(1L, 99L, 10L, 1))
             .getStatusCode());
     service.processBids();
-    at(11, 28, 19, 1);
+    at(11, 28, 0, 1);
     assertTrue(service.isWaiverWindowOpen());
-    at(12, 1, 18, 59);
+    at(11, 30, 23, 59);
     assertTrue(service.isWaiverWindowOpen());
-    at(12, 1, 19, 0);
+    at(12, 1, 0, 0);
     assertFalse(service.isWaiverWindowOpen());
     service.processBids();
     assertEquals(2, service.waiverPeriodsProcessed());
@@ -107,13 +109,13 @@ class FreeAgencyServiceTest {
 
   @Test
   void processingCannotRunEarly() {
-    at(11, 28, 18, 59);
+    at(11, 27, 23, 59);
     assertEquals(
         HttpStatus.BAD_REQUEST,
         assertThrows(ResponseStatusException.class, service::processBids).getStatusCode());
-    at(11, 28, 19, 0);
+    at(11, 28, 0, 0);
     service.processBids();
-    at(12, 1, 18, 59);
+    at(11, 30, 23, 59);
     assertEquals(
         HttpStatus.BAD_REQUEST,
         assertThrows(ResponseStatusException.class, service::processBids).getStatusCode());
@@ -186,14 +188,14 @@ class FreeAgencyServiceTest {
 
   @Test
   void processesTwoSeparateWaiverPeriodsWithoutResettingBudgets() {
-    at(11, 28, 19, 0);
+    at(11, 28, 0, 0);
     Map<String, Object> first = service.processBids();
     assertEquals(0, first.get("winners"));
     assertEquals(1, first.get("period"));
     assertFalse(config.isWaiverProcessed());
     assertTrue(service.isWaiverWindowOpen());
 
-    at(12, 1, 19, 0);
+    at(12, 1, 0, 0);
     Map<String, Object> second = service.processBids();
     assertEquals(2, second.get("period"));
     assertTrue(config.isWaiverProcessed());
